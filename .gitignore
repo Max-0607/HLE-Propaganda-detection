@@ -15,3 +15,8 @@ outputs/
 
 # Environment variables
 .env
+# Logs
+logs/
+
+# Models copied to MareNostrum 5 (cluster/download_models.py)
+models/

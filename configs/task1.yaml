@@ -1,0 +1,29 @@
+# Task 1: binary propaganda detection, full fine-tuning of an encoder.
+# Pick the model on the command line, e.g.
+#   sbatch -A <account> -q <queue> launch.sh -m src.finetune.train --config configs/task1.yaml --set model.name=BSC-LT/MrBERT
+# Models we compare: jhu-clsp/mmBERT-base, BSC-LT/MrBERT
+seed: 42
+output_root: outputs
+# run_name: my-run          # default: task1-<model>-seed<seed>-<SLURM_JOB_ID>
+
+model:
+  name: jhu-clsp/mmBERT-base
+  attn_implementation: sdpa # flash_attention_2 if flash-attn is installed
+
+data:
+  train: data/train_split_en.json
+  val: data/val_split_en.json
+  test: data/test_en.json   # no labels; writes test_predictions.json
+  max_length: 256           # tweets are short
+
+# Passed straight to transformers.TrainingArguments
+training:
+  num_train_epochs: 5
+  learning_rate: 3.0e-5
+  per_device_train_batch_size: 32
+  per_device_eval_batch_size: 64
+  warmup_ratio: 0.1
+  weight_decay: 0.01
+  lr_scheduler_type: linear
+  bf16: true                # mixed precision on the H100; set false on CPU
+  dataloader_num_workers: 4

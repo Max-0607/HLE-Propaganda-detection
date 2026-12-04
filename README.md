@@ -34,3 +34,9 @@ same English split used by [the TF-IDF baseline](code/tfidf_baseline.ipynb).
 The script writes the trained model and `validation_results.json` to
 `outputs/mmbert-task1-en/`, which Git ignores. Add `--smoke-test` to check two
 training steps and a small validation batch before running the full experiment.
+
+## Fine-tuning mmBERT and MrBERT on MareNostrum 5
+
+`src/finetune/` fine-tunes encoders (mmBERT, MrBERT) for task 1 from
+[configs/task1.yaml](configs/task1.yaml).
+See [cluster/README.md](cluster/README.md) for running on MareNostrum 5 at BSC.

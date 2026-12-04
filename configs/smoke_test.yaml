@@ -1,0 +1,23 @@
+# Tiny run to check the pipeline end-to-end (local CPU, or a short job on MareNostrum 5).
+#   python -m src.finetune.train --config configs/smoke_test.yaml
+#   python -m src.finetune.train --config configs/smoke_test.yaml --set model.name=BSC-LT/MrBERT
+seed: 42
+output_root: outputs
+run_name: smoke-test
+
+model:
+  name: jhu-clsp/mmBERT-small
+
+data:
+  train: data/train_split_en.json
+  val: data/val_split_en.json
+  max_length: 64
+  max_train_samples: 64
+  max_eval_samples: 32
+
+training:
+  num_train_epochs: 1
+  learning_rate: 3.0e-5
+  per_device_train_batch_size: 8
+  per_device_eval_batch_size: 16
+  logging_steps: 2
