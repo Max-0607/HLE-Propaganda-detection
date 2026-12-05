@@ -9,10 +9,11 @@ model:
   name: jhu-clsp/mmBERT-small
 
 data:
-  train: data/train_split_en.json
-  val: data/val_split_en.json
+  dir: data
+  train_languages: [en, es]
+  eval_languages: [en, es]
   max_length: 64
-  max_train_samples: 64
+  max_train_samples: 64       # per language
   max_eval_samples: 32
 
 training:

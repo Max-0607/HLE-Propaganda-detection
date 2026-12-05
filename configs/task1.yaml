@@ -1,20 +1,22 @@
 # Task 1: binary propaganda detection, full fine-tuning of an encoder.
-# Pick the model on the command line, e.g.
-#   sbatch -A <account> -q <queue> launch.sh -m src.finetune.train --config configs/task1.yaml --set model.name=BSC-LT/MrBERT
-# Models we compare: jhu-clsp/mmBERT-base, BSC-LT/MrBERT
+# Pick the model and training languages on the command line, e.g.
+#   sbatch -A <account> -q <queue> launch.sh -m src.finetune.train --config configs/task1.yaml \
+#       --set model.name=BSC-LT/MrBERT --set "data.train_languages=[es]"
+# Models we compare: jhu-clsp/mmBERT-base, BSC-LT/MrBERT. cluster/submit_all.sh runs every combination.
 seed: 42
 output_root: outputs
-# run_name: my-run          # default: task1-<model>-seed<seed>-<SLURM_JOB_ID>
+# run_name: my-run          # default: task1-<model>-<train languages>-seed<seed>-<SLURM_JOB_ID>
 
 model:
   name: jhu-clsp/mmBERT-base
   attn_implementation: sdpa # flash_attention_2 if flash-attn is installed
 
 data:
-  train: data/train_split_en.json
-  val: data/val_split_en.json
-  test: data/test_en.json   # no labels; writes test_predictions.json
-  max_length: 256           # tweets are short
+  dir: data                   # files: train_split_<lang>.json, val_split_<lang>.json, test_<lang>.json
+  train_languages: [en, es]   # merged into one training set
+  eval_languages: [en, es]    # each evaluated separately; best epoch = mean macro-F1 over these
+  predict_test: true          # writes test_predictions_<lang>.json (test sets have no labels)
+  max_length: 256             # tweets are short
 
 # Passed straight to transformers.TrainingArguments
 training:
