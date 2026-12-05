@@ -17,6 +17,10 @@ module load miniforge
 module load cuda/12.6
 source activate deepLearning
 
+# transformers etc. are missing from deepLearning; installed by cluster/install_packages.sh
+export PYTHONPATH="$HOME/HLE/pylibs${PYTHONPATH:+:$PYTHONPATH}"
+# deepLearning also has TensorFlow (broken with this CUDA); make transformers use only PyTorch
+export USE_TF=0 USE_FLAX=0 USE_TORCH=1
 # MareNostrum 5 has no internet: models are read from ~/HLE/models (see cluster/sync_to_mn5.sh)
 export HF_HUB_OFFLINE=1
 

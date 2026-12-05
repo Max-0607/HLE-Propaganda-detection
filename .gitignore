@@ -18,5 +18,6 @@ outputs/
 # Logs
 logs/
 
-# Models copied to MareNostrum 5 (cluster/download_models.py)
+# Copied to MareNostrum 5 (cluster/download_models.py, cluster/download_packages.sh)
 models/
+packages/

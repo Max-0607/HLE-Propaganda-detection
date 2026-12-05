@@ -1,7 +1,6 @@
 # For local runs. On MareNostrum 5 the preinstalled deepLearning env is used (launch.sh).
 # ModernBERT (mmBERT, MrBERT) needs transformers >= 4.48
 transformers>=4.56
-datasets>=3.0
 accelerate>=1.0
 scikit-learn>=1.4
 pyyaml>=6.0
