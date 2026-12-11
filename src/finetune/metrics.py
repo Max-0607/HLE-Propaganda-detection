@@ -10,4 +10,5 @@ def compute_metrics(eval_pred):
         "precision_macro": precision_score(labels, preds, average="macro", zero_division=0),
         "recall_macro": recall_score(labels, preds, average="macro", zero_division=0),
         "f1_propaganda": f1_score(labels, preds, pos_label=1, zero_division=0),
+        "f1_not_propaganda": f1_score(labels, preds, pos_label=0, zero_division=0),
     }

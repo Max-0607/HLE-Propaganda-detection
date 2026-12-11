@@ -13,20 +13,40 @@ Override any config value from the command line:
     ... --set training.learning_rate=5e-5 --set seed=1
 """
 import argparse
+import gc
 import json
 import os
+import shutil
 from pathlib import Path
 
+import torch
+import torch.nn.functional as F
 import yaml
 from transformers import DataCollatorWithPadding, Trainer, TrainingArguments, set_seed
 
-from src.finetune.data import build_dataset, data_path
+from src.finetune.data import LABEL_NAMES, build_dataset, data_path
+from src.finetune.losses import make_loss_fn
 from src.finetune.metrics import compute_metrics
 from src.finetune.model import load_model, load_tokenizer
 
 
 class MultiLanguageTrainer(Trainer):
-    """Adds eval_f1_macro_mean, the mean macro-F1 over the evaluation languages."""
+    """Adds eval_f1_macro_mean, the mean macro-F1 over the evaluation languages, and trains with
+    the loss from the config's `loss` section (src/finetune/losses.py)."""
+
+    def __init__(self, *args, loss_fn=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.loss_fn = loss_fn
+
+    def compute_loss(self, model, inputs, return_outputs=False, **kwargs):
+        labels = inputs.pop("labels")
+        outputs = model(**inputs)
+        if model.training:
+            loss = self.loss_fn(outputs.logits, labels)
+        else:
+            # Validation loss is always plain cross-entropy, so it can be compared between losses
+            loss = F.cross_entropy(outputs.logits.float(), labels)
+        return (loss, outputs) if return_outputs else loss
 
     def evaluate(self, eval_dataset=None, **kwargs):
         metrics = super().evaluate(eval_dataset=eval_dataset, **kwargs)
@@ -61,18 +81,15 @@ def make_run_name(cfg):
     return f"task1-{model_short}-{langs}-seed{cfg['seed']}-{job_id}"
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--config", required=True)
-    parser.add_argument("--set", action="append", default=[], metavar="KEY=VALUE")
-    args = parser.parse_args()
+def run_training(cfg, out_dir, keep_model=True):
+    """Train one model as cfg describes and write its results to out_dir.
 
-    cfg = load_config(args.config, args.set)
-    cfg.setdefault("seed", 42)
+    Returns (val_metrics of the best epoch, log_history). keep_model=False is for screening
+    (src/finetune/study.py): no final model, no test predictions, and the checkpoints are deleted,
+    so that many runs fit on disk.
+    """
+    out_dir = Path(out_dir)
     set_seed(cfg["seed"])
-    run_name = make_run_name(cfg)
-    out_dir = Path(cfg.get("output_root", "outputs")) / run_name
-
     model_name = cfg["model"]["name"]
     dcfg = cfg["data"]
     data_dir = dcfg.get("dir", "data")
@@ -89,7 +106,7 @@ def main():
     print(f"Train: {len(train_ds)} tweets from {[str(f) for f in train_files]}")
     print("Val:", {lang: len(ds) for lang, ds in val_ds.items()})
 
-    model = load_model(model_name, cfg["model"].get("attn_implementation", "sdpa"))
+    model = load_model(model_name, cfg["model"].get("attn_implementation", "sdpa"), cfg["model"].get("dropout"))
 
     # cfg["training"] maps directly onto TrainingArguments; these are the defaults
     targs = dict(cfg["training"])
@@ -100,7 +117,12 @@ def main():
     targs.setdefault("save_total_limit", 1)
     targs.setdefault("logging_steps", 20)
     targs.setdefault("report_to", "none")
-    training_args = TrainingArguments(output_dir=str(out_dir), run_name=run_name, seed=cfg["seed"], **targs)
+    if not keep_model:
+        targs.setdefault("save_only_model", True)  # checkpoints without optimizer state: 1/3 the size
+    training_args = TrainingArguments(output_dir=str(out_dir), run_name=out_dir.name, seed=cfg["seed"], **targs)
+    loss_fn, loss_desc = make_loss_fn(cfg.get("loss"), [ex["labels"] for ex in train_ds], len(LABEL_NAMES),
+                                      targs.get("label_smoothing_factor", 0.0))
+    print(f"Loss: {loss_desc}")
 
     trainer = MultiLanguageTrainer(
         model=model,
@@ -110,11 +132,12 @@ def main():
         data_collator=DataCollatorWithPadding(tokenizer),
         processing_class=tokenizer,
         compute_metrics=compute_metrics,
+        loss_fn=loss_fn,
     )
     trainer.train()
     val_metrics = trainer.evaluate()
 
-    if dcfg.get("predict_test", False):
+    if keep_model and dcfg.get("predict_test", False):
         for lang in dcfg["eval_languages"]:
             test_ds, test_tweets = build_dataset(data_path(data_dir, "test", lang), tokenizer, max_length)
             preds = trainer.predict(test_ds).predictions.argmax(axis=-1)
@@ -122,7 +145,11 @@ def main():
             with open(out_dir / f"test_predictions_{lang}.json", "w", encoding="utf-8") as f:
                 json.dump(rows, f, ensure_ascii=False, indent=2)
 
-    trainer.save_model(str(out_dir / "final"))
+    if keep_model:
+        trainer.save_model(str(out_dir / "final"))
+    else:
+        for checkpoint in out_dir.glob("checkpoint-*"):
+            shutil.rmtree(checkpoint)
     with open(out_dir / "config.yaml", "w", encoding="utf-8") as f:
         yaml.safe_dump(cfg, f, sort_keys=False)
     with open(out_dir / "val_metrics.json", "w", encoding="utf-8") as f:
@@ -130,6 +157,26 @@ def main():
     # Metrics of every epoch (checkpoints are deleted, so this is the only full record)
     with open(out_dir / "log_history.json", "w", encoding="utf-8") as f:
         json.dump(trainer.state.log_history, f, indent=2)
+    log_history = trainer.state.log_history
+
+    # Free the GPU for the next run in the same process (study.py)
+    del trainer, model
+    gc.collect()
+    if torch.cuda.is_available():
+        torch.cuda.empty_cache()
+    return val_metrics, log_history
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--config", required=True)
+    parser.add_argument("--set", action="append", default=[], metavar="KEY=VALUE")
+    args = parser.parse_args()
+
+    cfg = load_config(args.config, args.set)
+    cfg.setdefault("seed", 42)
+    out_dir = Path(cfg.get("output_root", "outputs")) / make_run_name(cfg)
+    val_metrics, _ = run_training(cfg, out_dir)
     print(f"Done. Results in {out_dir}")
     print(json.dumps(val_metrics, indent=2))
 

@@ -18,6 +18,12 @@ data:
   predict_test: true          # writes test_predictions_<lang>.json (test sets have no labels)
   max_length: 256             # tweets are short
 
+# Training loss (src/finetune/losses.py). Validation loss is always plain cross-entropy.
+loss:
+  type: ce                    # ce | weighted_ce | focal
+  # class_weights: auto       # weighted_ce/focal: auto = inverse class frequency, or [1.0, 3.0]
+  # gamma: 2.0                # focal: higher = easy examples count less
+
 # Passed straight to transformers.TrainingArguments
 training:
   num_train_epochs: 5
