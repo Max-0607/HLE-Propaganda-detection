@@ -127,6 +127,9 @@ def main():
         yaml.safe_dump(cfg, f, sort_keys=False)
     with open(out_dir / "val_metrics.json", "w", encoding="utf-8") as f:
         json.dump(val_metrics, f, indent=2)
+    # Metrics of every epoch (checkpoints are deleted, so this is the only full record)
+    with open(out_dir / "log_history.json", "w", encoding="utf-8") as f:
+        json.dump(trainer.state.log_history, f, indent=2)
     print(f"Done. Results in {out_dir}")
     print(json.dumps(val_metrics, indent=2))
 
