@@ -1,6 +1,12 @@
 model,trained on,tested on,seed,macro-F1,F1 true,F1 false,cross-lingual,job
 MrBERT,en,en,42,0.8102,0.7095,0.911,False,49914579
 MrBERT,en,es,42,0.7086,0.5019,0.9152,True,49914579
+MrBERT,en+es,en,0,0.8123,0.7082,0.9164,False,50034606
+MrBERT,en+es,es,0,0.847,0.7492,0.9449,False,50034606
+MrBERT,en+es,en,1,0.8123,0.709,0.9157,False,50034607
+MrBERT,en+es,es,1,0.85,0.7538,0.9463,False,50034607
+MrBERT,en+es,en,2,0.8102,0.7117,0.9087,False,50034608
+MrBERT,en+es,es,2,0.8706,0.7895,0.9518,False,50034608
 MrBERT,en+es,en,42,0.8088,0.7049,0.9127,False,49914581
 MrBERT,en+es,es,42,0.844,0.7471,0.9409,False,49914581
 MrBERT,es,en,42,0.7509,0.6159,0.8859,True,49914580
@@ -9,5 +15,13 @@ mmBERT-base,en,en,42,0.8232,0.7368,0.9095,False,49769770
 mmBERT-base,en,es,42,0.7225,0.5275,0.9175,True,49769770
 mmBERT-base,en+es,en,42,0.8369,0.7513,0.9226,False,49769773
 mmBERT-base,en+es,es,42,0.8541,0.7658,0.9423,False,49769773
+mmBERT-base,en+es,en,42,0.8305,0.7372,0.9239,False,50013848
+mmBERT-base,en+es,es,42,0.8485,0.7515,0.9456,False,50013848
 mmBERT-base,es,en,42,0.732,0.5736,0.8904,True,49769772
 mmBERT-base,es,es,42,0.8528,0.7596,0.946,False,49769772
+mmBERT-small,en+es,en,0,0.8039,0.6978,0.91,False,50034674
+mmBERT-small,en+es,es,0,0.8478,0.7508,0.9448,False,50034674
+mmBERT-small,en+es,en,1,0.8032,0.6992,0.9072,False,50034675
+mmBERT-small,en+es,es,1,0.8504,0.7572,0.9436,False,50034675
+mmBERT-small,en+es,en,2,0.7936,0.6775,0.9097,False,50034676
+mmBERT-small,en+es,es,2,0.8521,0.7582,0.946,False,50034676

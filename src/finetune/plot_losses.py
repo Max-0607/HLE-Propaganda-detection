@@ -4,8 +4,9 @@ Run from the repo root, after fetching outputs/ from the server:
     python -m src.finetune.plot_losses
     python -m src.finetune.plot_losses --langs en es en+es   # other training sets too
 
-Writes results/loss_<model>_<train languages>.png per run and results/loss_<train languages>.png
-with every model side by side (same y-axis, so the models can be compared).
+Writes results/loss_<run folder>.png per run and results/loss_<train languages>_<job ids>.png with
+every model side by side (same y-axis, so the models can be compared). The job ids are in the file
+names, so new runs get new files; a file that already exists is not written again.
 Needs log_history.json, which runs save since train.py was changed to write it; older runs
 are skipped with a message.
 """
@@ -81,32 +82,37 @@ def main():
         if not (run_dir / "log_history.json").exists():
             print(f"Skipped {run_dir.name}: no log_history.json (run from before it was saved)")
             continue
-        runs[match["langs"]].append((match["model"], match["seed"], *read_losses(run_dir)))
+        runs[match["langs"]].append((match["model"], match["seed"], match["job"], run_dir.name, *read_losses(run_dir)))
 
     for langs, group in runs.items():
         # One file per run
-        for model, seed, train, val in group:
+        for model, seed, job, run_name, train, val in group:
+            path = out_dir / f"loss_{run_name}.png"
+            if path.exists():
+                print(f"Exists, not overwritten: {path}")
+                continue
             fig, ax = plt.subplots(figsize=(7, 4.2))
             draw(ax, train, val, f"{model}, trained on {langs} (seed {seed})")
             ax.set_ylabel("Cross-entropy loss", color=TEXT_2)
             ax.legend(frameon=False, labelcolor=TEXT)
             fig.tight_layout()
-            path = out_dir / f"loss_{model}_{langs}_seed{seed}.png"
             fig.savefig(path, dpi=200)
             plt.close(fig)
             print(f"Wrote {path}")
 
         # All models side by side, same y-axis
-        if len(group) > 1:
+        path = out_dir / f"loss_{langs}_{'_'.join(run[2] for run in group)}.png"
+        if len(group) > 1 and path.exists():
+            print(f"Exists, not overwritten: {path}")
+        elif len(group) > 1:
             fig, axes = plt.subplots(1, len(group), figsize=(5.5 * len(group), 4.2), sharey=True)
-            for ax, (model, seed, train, val) in zip(axes, group):
+            for ax, (model, seed, _, _, train, val) in zip(axes, group):
                 draw(ax, train, val, f"{model} (seed {seed})")
             axes[0].set_ylabel("Cross-entropy loss", color=TEXT_2)
             handles, labels = axes[0].get_legend_handles_labels()
             fig.legend(handles, labels, loc="upper center", ncol=3, frameon=False, labelcolor=TEXT)
             fig.suptitle(f"Trained on {langs}", color=TEXT, x=0.01, ha="left", y=0.99)
             fig.tight_layout(rect=(0, 0, 1, 0.9))
-            path = out_dir / f"loss_{langs}.png"
             fig.savefig(path, dpi=200)
             plt.close(fig)
             print(f"Wrote {path}")

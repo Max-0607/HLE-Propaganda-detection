@@ -81,12 +81,35 @@ def make_run_name(cfg):
     return f"task1-{model_short}-{langs}-seed{cfg['seed']}-{job_id}"
 
 
+def save_predictions(logits, tweets, path):
+    """One row per tweet: prediction, probability of propaganda and, if known, the true label."""
+    probs = torch.softmax(torch.as_tensor(logits, dtype=torch.float32), dim=-1)[:, 1].tolist()
+    rows = []
+    for t, p in zip(tweets, probs):
+        row = {"tweet_id": t["tweet_id"], "prediction": p >= 0.5, "prob_propaganda": round(p, 5)}
+        if "label_task1" in t:
+            row["label"] = bool(t["label_task1"])
+        rows.append(row)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(rows, f, ensure_ascii=False, indent=2)
+
+
+def write_predictions(trainer, out_dir, dcfg, tokenizer, test=True):
+    """val_predictions_<lang>.json and (test=True) test_predictions_<lang>.json in out_dir."""
+    data_dir, max_length = dcfg.get("dir", "data"), dcfg["max_length"]
+    splits = ["val", "test"] if test else ["val"]
+    for lang in dcfg["eval_languages"]:
+        for split in splits:
+            ds, tweets = build_dataset(data_path(data_dir, split, lang), tokenizer, max_length)
+            save_predictions(trainer.predict(ds).predictions, tweets, Path(out_dir) / f"{split}_predictions_{lang}.json")
+
+
 def run_training(cfg, out_dir, keep_model=True):
     """Train one model as cfg describes and write its results to out_dir.
 
-    Returns (val_metrics of the best epoch, log_history). keep_model=False is for screening
-    (src/finetune/study.py): no final model, no test predictions, and the checkpoints are deleted,
-    so that many runs fit on disk.
+    Returns (val_metrics of the best epoch, log_history). Checkpoints are always deleted at the end.
+    keep_model=False is for screening (src/finetune/study.py): no final model and no test
+    predictions either, so that many runs fit on disk.
     """
     out_dir = Path(out_dir)
     set_seed(cfg["seed"])
@@ -117,8 +140,9 @@ def run_training(cfg, out_dir, keep_model=True):
     targs.setdefault("save_total_limit", 1)
     targs.setdefault("logging_steps", 20)
     targs.setdefault("report_to", "none")
-    if not keep_model:
-        targs.setdefault("save_only_model", True)  # checkpoints without optimizer state: 1/3 the size
+    # Checkpoints are only needed to reload the best epoch at the end: without optimizer state they
+    # are 1/3 the size, and they are deleted after training (the model is kept in final/)
+    targs.setdefault("save_only_model", True)
     training_args = TrainingArguments(output_dir=str(out_dir), run_name=out_dir.name, seed=cfg["seed"], **targs)
     loss_fn, loss_desc = make_loss_fn(cfg.get("loss"), [ex["labels"] for ex in train_ds], len(LABEL_NAMES),
                                       targs.get("label_smoothing_factor", 0.0))
@@ -137,19 +161,15 @@ def run_training(cfg, out_dir, keep_model=True):
     trainer.train()
     val_metrics = trainer.evaluate()
 
-    if keep_model and dcfg.get("predict_test", False):
-        for lang in dcfg["eval_languages"]:
-            test_ds, test_tweets = build_dataset(data_path(data_dir, "test", lang), tokenizer, max_length)
-            preds = trainer.predict(test_ds).predictions.argmax(axis=-1)
-            rows = [{"tweet_id": t["tweet_id"], "prediction": bool(p)} for t, p in zip(test_tweets, preds)]
-            with open(out_dir / f"test_predictions_{lang}.json", "w", encoding="utf-8") as f:
-                json.dump(rows, f, ensure_ascii=False, indent=2)
+    if keep_model:
+        # Validation predictions with probabilities (for ensembles: src/finetune/ensemble.py)
+        write_predictions(trainer, out_dir, dcfg, tokenizer, test=dcfg.get("predict_test", False))
 
     if keep_model:
         trainer.save_model(str(out_dir / "final"))
-    else:
-        for checkpoint in out_dir.glob("checkpoint-*"):
-            shutil.rmtree(checkpoint)
+    # Each checkpoint is ~1 GB; left behind they filled the home quota on MareNostrum 5
+    for checkpoint in out_dir.glob("checkpoint-*"):
+        shutil.rmtree(checkpoint)
     with open(out_dir / "config.yaml", "w", encoding="utf-8") as f:
         yaml.safe_dump(cfg, f, sort_keys=False)
     with open(out_dir / "val_metrics.json", "w", encoding="utf-8") as f:

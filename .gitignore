@@ -23,3 +23,6 @@ models/
 packages/
 
 .sync_state/
+
+# Personal notes with your own user, account and queue (e.g. cluster/cheatsheet.local.md)
+*.local.md
