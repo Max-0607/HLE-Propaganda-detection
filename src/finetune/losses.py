@@ -60,3 +60,28 @@ def make_loss_fn(loss_cfg, train_labels, num_labels, label_smoothing=0.0):
     if label_smoothing:
         desc += f", label smoothing {label_smoothing}"
     return loss_fn, desc
+
+
+def make_multilabel_loss_fn(loss_cfg, train_labels, label_smoothing=0.0):
+    """Task 3: binary cross-entropy, one yes/no question per technique.
+
+    loss.type: bce, or weighted_bce, where a tweet that has the technique counts
+    sqrt(tweets without / tweets with) times more. The square root because the rarest technique is
+    in < 1% of the tweets: the full ratio (> 100) makes training unstable.
+    """
+    kind = (loss_cfg or {}).get("type", "bce")
+    if kind not in ("bce", "weighted_bce"):
+        raise ValueError(f"loss.type must be bce or weighted_bce for task 3, got {kind!r}")
+    if label_smoothing:
+        raise ValueError("training.label_smoothing_factor is not supported for task 3")
+    weights = None
+    if kind == "weighted_bce":
+        labels = torch.tensor(train_labels)
+        positives = labels.sum(dim=0).clamp(min=1)
+        weights = ((len(labels) - positives) / positives).sqrt()
+
+    def loss_fn(logits, labels):
+        w = weights.to(logits.device) if weights is not None else None
+        return F.binary_cross_entropy_with_logits(logits.float(), labels.float(), pos_weight=w)
+
+    return loss_fn, kind + (f", positive weights {[round(x, 1) for x in weights.tolist()]}" if weights is not None else "")

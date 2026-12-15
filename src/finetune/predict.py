@@ -41,7 +41,7 @@ def main():
                                       per_device_eval_batch_size=cfg["training"].get("per_device_eval_batch_size", 64))
             trainer = Trainer(model=model, args=targs, data_collator=DataCollatorWithPadding(tokenizer),
                               processing_class=tokenizer)
-            write_predictions(trainer, run, cfg["data"], tokenizer, test=True)
+            write_predictions(trainer, run, cfg["data"], tokenizer, test=True, task=cfg.get("task", 1))
         del trainer, model
         if torch.cuda.is_available():
             torch.cuda.empty_cache()

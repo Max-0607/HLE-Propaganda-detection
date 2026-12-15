@@ -23,6 +23,8 @@ echo
 python -m src.finetune.plot_study         # -> results/study_*_ladder.png and _loss.png
 echo
 python -m src.finetune.ensemble           # -> results/ensemble_summary.md (voting between seeds/models)
+echo
+python -m src.finetune.task3_report       # -> results/task3_summary.md
 
 # Studies (src/finetune/study.py): where each ended
 for log in outputs/study-*/study.log; do

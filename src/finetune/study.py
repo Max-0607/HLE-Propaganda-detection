@@ -216,6 +216,8 @@ def main():
     args = parser.parse_args()
 
     cfg = load_config(args.config, args.set)
+    if cfg.get("task", 1) != 1:
+        parser.error("the study is made for task 1 (its losses and folder names)")
     cfg.setdefault("seed", 42)
     cfg["training"].setdefault("label_smoothing_factor", 0.0)
     lrs, rungs, seeds = [1e-5, 2e-5, 3e-5, 5e-5, 8e-5], (1, 3), args.seeds

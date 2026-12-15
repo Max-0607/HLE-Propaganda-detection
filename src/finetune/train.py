@@ -1,4 +1,5 @@
-"""Fine-tune an encoder (mmBERT / MrBERT) for DIPROMATS task 1 (propaganda yes/no).
+"""Fine-tune an encoder (mmBERT / MrBERT) for DIPROMATS task 1 (propaganda yes/no) or task 3
+(which of 7 techniques; `task: 3` in the config, see configs/task3.yaml).
 
 Trains on the languages in data.train_languages (merged into one training set) and evaluates
 each language in data.eval_languages separately. The best epoch is the one with the highest
@@ -8,6 +9,7 @@ Run from the repo root:
     python -m src.finetune.train --config configs/smoke_test.yaml
     python -m src.finetune.train --config configs/task1.yaml --set model.name=BSC-LT/MrBERT
     python -m src.finetune.train --config configs/task1.yaml --set "data.train_languages=[es]"
+    python -m src.finetune.train --config configs/task3.yaml
 On MareNostrum 5, submit through launch.sh or cluster/submit_all.sh.
 Override any config value from the command line:
     ... --set training.learning_rate=5e-5 --set seed=1
@@ -24,9 +26,9 @@ import torch.nn.functional as F
 import yaml
 from transformers import DataCollatorWithPadding, Trainer, TrainingArguments, set_seed
 
-from src.finetune.data import LABEL_NAMES, build_dataset, data_path
-from src.finetune.losses import make_loss_fn
-from src.finetune.metrics import compute_metrics
+from src.finetune.data import TASK3_LABELS, TASK_LABELS, build_dataset, data_path
+from src.finetune.losses import make_loss_fn, make_multilabel_loss_fn
+from src.finetune.metrics import compute_metrics, compute_metrics_task3
 from src.finetune.model import load_model, load_tokenizer
 
 
@@ -45,7 +47,9 @@ class MultiLanguageTrainer(Trainer):
             loss = self.loss_fn(outputs.logits, labels)
         else:
             # Validation loss is always plain cross-entropy, so it can be compared between losses
-            loss = F.cross_entropy(outputs.logits.float(), labels)
+            # (float labels = task 3: one yes/no question per technique)
+            plain = F.binary_cross_entropy_with_logits if labels.is_floating_point() else F.cross_entropy
+            loss = plain(outputs.logits.float(), labels)
         return (loss, outputs) if return_outputs else loss
 
     def evaluate(self, eval_dataset=None, **kwargs):
@@ -78,7 +82,7 @@ def make_run_name(cfg):
     model_short = cfg["model"]["name"].split("/")[-1]
     langs = "+".join(cfg["data"]["train_languages"])
     job_id = os.environ.get("SLURM_JOB_ID", "local")
-    return f"task1-{model_short}-{langs}-seed{cfg['seed']}-{job_id}"
+    return f"task{cfg.get('task', 1)}-{model_short}-{langs}-seed{cfg['seed']}-{job_id}"
 
 
 def save_predictions(logits, tweets, path):
@@ -94,14 +98,29 @@ def save_predictions(logits, tweets, path):
         json.dump(rows, f, ensure_ascii=False, indent=2)
 
 
-def write_predictions(trainer, out_dir, dcfg, tokenizer, test=True):
+def save_predictions_task3(logits, tweets, path):
+    """One row per tweet: predicted techniques, all 7 probabilities and, if known, the true labels
+    (tasks 2 and 3: two tweets have a task 2 label but no task 3 label)."""
+    rows = []
+    for t, probs in zip(tweets, torch.sigmoid(torch.as_tensor(logits, dtype=torch.float32)).tolist()):
+        row = {"tweet_id": t["tweet_id"], "prediction": [n for n, p in zip(TASK3_LABELS, probs) if p >= 0.5],
+               "probs": {n: round(p, 5) for n, p in zip(TASK3_LABELS, probs)}}
+        if "label_task3" in t:
+            row["label"], row["label_task2"] = t["label_task3"], t["label_task2"]
+        rows.append(row)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(rows, f, ensure_ascii=False, indent=2)
+
+
+def write_predictions(trainer, out_dir, dcfg, tokenizer, test=True, task=1):
     """val_predictions_<lang>.json and (test=True) test_predictions_<lang>.json in out_dir."""
     data_dir, max_length = dcfg.get("dir", "data"), dcfg["max_length"]
     splits = ["val", "test"] if test else ["val"]
     for lang in dcfg["eval_languages"]:
         for split in splits:
-            ds, tweets = build_dataset(data_path(data_dir, split, lang), tokenizer, max_length)
-            save_predictions(trainer.predict(ds).predictions, tweets, Path(out_dir) / f"{split}_predictions_{lang}.json")
+            ds, tweets = build_dataset(data_path(data_dir, split, lang), tokenizer, max_length, task=task)
+            save = save_predictions if task == 1 else save_predictions_task3
+            save(trainer.predict(ds).predictions, tweets, Path(out_dir) / f"{split}_predictions_{lang}.json")
 
 
 def run_training(cfg, out_dir, keep_model=True):
@@ -112,6 +131,9 @@ def run_training(cfg, out_dir, keep_model=True):
     predictions either, so that many runs fit on disk.
     """
     out_dir = Path(out_dir)
+    task = cfg.get("task", 1)
+    if task not in TASK_LABELS:
+        raise ValueError(f"task must be one of {list(TASK_LABELS)}, got {task!r} (task 2 follows from a task 3 model)")
     set_seed(cfg["seed"])
     model_name = cfg["model"]["name"]
     dcfg = cfg["data"]
@@ -120,16 +142,17 @@ def run_training(cfg, out_dir, keep_model=True):
     tokenizer = load_tokenizer(model_name)
 
     train_files = [data_path(data_dir, "train", lang) for lang in dcfg["train_languages"]]
-    train_ds, _ = build_dataset(train_files, tokenizer, max_length, dcfg.get("max_train_samples"))
+    train_ds, _ = build_dataset(train_files, tokenizer, max_length, dcfg.get("max_train_samples"), task)
     # A dict of datasets: Trainer reports eval_en_f1_macro, eval_es_f1_macro, ...
     val_ds = {
-        lang: build_dataset(data_path(data_dir, "val", lang), tokenizer, max_length, dcfg.get("max_eval_samples"))[0]
+        lang: build_dataset(data_path(data_dir, "val", lang), tokenizer, max_length, dcfg.get("max_eval_samples"), task)[0]
         for lang in dcfg["eval_languages"]
     }
     print(f"Train: {len(train_ds)} tweets from {[str(f) for f in train_files]}")
     print("Val:", {lang: len(ds) for lang, ds in val_ds.items()})
 
-    model = load_model(model_name, cfg["model"].get("attn_implementation", "sdpa"), cfg["model"].get("dropout"))
+    model = load_model(model_name, cfg["model"].get("attn_implementation", "sdpa"), cfg["model"].get("dropout"),
+                       label_names=TASK_LABELS[task], init_from=cfg["model"].get("init_from"))
 
     # cfg["training"] maps directly onto TrainingArguments; these are the defaults
     targs = dict(cfg["training"])
@@ -144,8 +167,11 @@ def run_training(cfg, out_dir, keep_model=True):
     # are 1/3 the size, and they are deleted after training (the model is kept in final/)
     targs.setdefault("save_only_model", True)
     training_args = TrainingArguments(output_dir=str(out_dir), run_name=out_dir.name, seed=cfg["seed"], **targs)
-    loss_fn, loss_desc = make_loss_fn(cfg.get("loss"), [ex["labels"] for ex in train_ds], len(LABEL_NAMES),
-                                      targs.get("label_smoothing_factor", 0.0))
+    train_labels, smoothing = [ex["labels"] for ex in train_ds], targs.get("label_smoothing_factor", 0.0)
+    if task == 1:
+        loss_fn, loss_desc = make_loss_fn(cfg.get("loss"), train_labels, len(TASK_LABELS[task]), smoothing)
+    else:
+        loss_fn, loss_desc = make_multilabel_loss_fn(cfg.get("loss"), train_labels, smoothing)
     print(f"Loss: {loss_desc}")
 
     trainer = MultiLanguageTrainer(
@@ -155,7 +181,7 @@ def run_training(cfg, out_dir, keep_model=True):
         eval_dataset=val_ds,
         data_collator=DataCollatorWithPadding(tokenizer),
         processing_class=tokenizer,
-        compute_metrics=compute_metrics,
+        compute_metrics=compute_metrics if task == 1 else compute_metrics_task3,
         loss_fn=loss_fn,
     )
     trainer.train()
@@ -163,9 +189,9 @@ def run_training(cfg, out_dir, keep_model=True):
 
     if keep_model:
         # Validation predictions with probabilities (for ensembles: src/finetune/ensemble.py)
-        write_predictions(trainer, out_dir, dcfg, tokenizer, test=dcfg.get("predict_test", False))
+        write_predictions(trainer, out_dir, dcfg, tokenizer, test=dcfg.get("predict_test", False), task=task)
 
-    if keep_model:
+    if keep_model and cfg.get("save_model", True):
         trainer.save_model(str(out_dir / "final"))
     # Each checkpoint is ~1 GB; left behind they filled the home quota on MareNostrum 5
     for checkpoint in out_dir.glob("checkpoint-*"):

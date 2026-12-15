@@ -1,0 +1,34 @@
+# Task 3: which propaganda techniques a tweet uses (7, multi-label; none = not propaganda).
+# Task 2 is not trained separately: its 3 categories are the first part of the task 3 labels.
+#   sbatch -A <account> -q <queue> launch.sh -m src.finetune.train --config configs/task3.yaml
+# cluster/submit_task3.sh runs the variants we compare; src/finetune/task3_report.py compares them.
+task: 3
+seed: 42
+output_root: outputs          # run folder: task3-<model>-<train languages>-seed<seed>-<SLURM_JOB_ID>
+save_model: false             # keep only metrics and predictions (a model is ~1.2 GB); true to keep final/
+
+model:
+  name: jhu-clsp/mmBERT-base
+  attn_implementation: sdpa
+  # init_from: outputs/<task 1 run>/final   # start from a model fine-tuned on task 1 (same model.name)
+
+data:
+  dir: data
+  train_languages: [en, es]
+  eval_languages: [en, es]    # best epoch = mean over these of the macro-F1 over the 7 techniques
+  predict_test: true
+  max_length: 256
+
+loss:
+  type: bce                   # bce | weighted_bce (rare techniques count more)
+
+training:
+  num_train_epochs: 8         # more than task 1: the rare techniques are learned late
+  learning_rate: 3.0e-5
+  per_device_train_batch_size: 32
+  per_device_eval_batch_size: 64
+  warmup_ratio: 0.1
+  weight_decay: 0.01
+  lr_scheduler_type: linear
+  bf16: true
+  dataloader_num_workers: 4
