@@ -25,6 +25,8 @@ echo
 python -m src.finetune.ensemble           # -> results/ensemble_summary.md (voting between seeds/models)
 echo
 python -m src.finetune.task3_report       # -> results/task3_summary.md
+python -m src.finetune.plot_task3         # -> results/task3_*.png
+python -m src.finetune.task3_thresholds  # -> results/task3_thresholds.md (other decision thresholds than 0.5)
 
 # Studies (src/finetune/study.py): where each ended
 for log in outputs/study-*/study.log; do

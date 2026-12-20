@@ -66,8 +66,9 @@ def make_multilabel_loss_fn(loss_cfg, train_labels, label_smoothing=0.0):
     """Task 3: binary cross-entropy, one yes/no question per technique.
 
     loss.type: bce, or weighted_bce, where a tweet that has the technique counts
-    sqrt(tweets without / tweets with) times more. The square root because the rarest technique is
-    in < 1% of the tweets: the full ratio (> 100) makes training unstable.
+    (tweets without / tweets with) ** loss.weight_power times more. The default power 0.5 (square
+    root) because the rarest technique is in < 1% of the tweets: the full ratio (power 1, > 100)
+    may make training unstable.
     """
     kind = (loss_cfg or {}).get("type", "bce")
     if kind not in ("bce", "weighted_bce"):
@@ -78,7 +79,7 @@ def make_multilabel_loss_fn(loss_cfg, train_labels, label_smoothing=0.0):
     if kind == "weighted_bce":
         labels = torch.tensor(train_labels)
         positives = labels.sum(dim=0).clamp(min=1)
-        weights = ((len(labels) - positives) / positives).sqrt()
+        weights = ((len(labels) - positives) / positives) ** float(loss_cfg.get("weight_power", 0.5))
 
     def loss_fn(logits, labels):
         w = weights.to(logits.device) if weights is not None else None

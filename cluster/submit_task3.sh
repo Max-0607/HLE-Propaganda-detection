@@ -20,7 +20,7 @@ fi
 
 for seed in $SEEDS; do
   run=(launch.sh -m src.finetune.train --config configs/task3.yaml --set "model.name=$MODEL" --set "seed=$seed")
-  sbatch --job-name=task3-bce "$@" "${run[@]}"
+  sbatch --job-name=task3-bce "$@" "${run[@]}" --set loss.type=bce
   sbatch --job-name=task3-weighted "$@" "${run[@]}" --set loss.type=weighted_bce
-  sbatch --job-name=task3-from1 "$@" "${run[@]}" --set "model.init_from=$TASK1"
+  sbatch --job-name=task3-from1 "$@" "${run[@]}" --set loss.type=bce --set "model.init_from=$TASK1"
 done

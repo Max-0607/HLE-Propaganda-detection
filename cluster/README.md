@@ -51,6 +51,10 @@ MODELS="BSC-LT/MrBERT" TRAIN_SETS="en,es" bash cluster/submit_all.sh -A <account
 # One variant starts from a task 1 model: if the default is missing, the script lists the ones there are
 bash cluster/submit_task3.sh -A <account> -q <queue>
 
+# Task 3 study (weighted BCE; epochs, lr and weight strength, 3 seeds per step, ~21 runs, ~2.5 h):
+sbatch -A <account> -q <queue> launch.sh -m src.finetune.study --config configs/task3.yaml
+# follow it: tail -f outputs/study-task3-mmBERT-base-en+es/study.log
+
 # Validation + test predictions with probabilities for runs from before train.py saved them
 # (needed for voting; a few minutes). New runs save them themselves.
 sbatch -A <account> -q <queue> launch.sh -m src.finetune.predict outputs/study-*/final_seed*
@@ -82,8 +86,11 @@ runs: both would write to the same folder.
   and `final_cfg.yaml` (the chosen settings)
 
 - `results/task3_summary.md`: the task 3 variants compared, with and without task 1 as a gate, and F1
-  per technique (`python -m src.finetune.task3_report`). The gate needs task 1 validation
+  per technique (`python -m src.finetune.task3_report`); figures `results/task3_*.png`
+  (`python -m src.finetune.plot_task3`). The gate needs task 1 validation
   predictions: run `src.finetune.predict` once (see above).
+- `results/task3_thresholds.md`: whether other decision thresholds than 0.5 help task 3, cross-validated
+  within the validation set (`python -m src.finetune.task3_thresholds`).
 - `results/ensemble_summary.md`: voting between the final seeds of each study, between `train.py`
   runs that differ only in seed, and between all of them; measured on the validation set
   (`python -m src.finetune.ensemble`). The vote's test predictions go to `outputs/ensemble-<group>/`.

@@ -2,6 +2,7 @@
 # Task 2 is not trained separately: its 3 categories are the first part of the task 3 labels.
 #   sbatch -A <account> -q <queue> launch.sh -m src.finetune.train --config configs/task3.yaml
 # cluster/submit_task3.sh runs the variants we compare; src/finetune/task3_report.py compares them.
+# Settings search: python -m src.finetune.study --config configs/task3.yaml (see its docstring).
 task: 3
 seed: 42
 output_root: outputs          # run folder: task3-<model>-<train languages>-seed<seed>-<SLURM_JOB_ID>
@@ -20,7 +21,8 @@ data:
   max_length: 256
 
 loss:
-  type: bce                   # bce | weighted_bce (rare techniques count more)
+  type: weighted_bce          # bce | weighted_bce (rare techniques count more; best of the first runs)
+  # weight_power: 0.5         # weighted_bce: weight = (tweets without / with the technique) ** power
 
 training:
   num_train_epochs: 8         # more than task 1: the rare techniques are learned late

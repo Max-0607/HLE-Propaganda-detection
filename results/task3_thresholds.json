@@ -1,0 +1,38 @@
+{
+  "mmBERT-base, en+es, bce": {
+    "global": 0.45,
+    "per technique": {
+      "1 appeal to commonality - ad populum": 0.467,
+      "1 appeal to commonality - flag waving": 0.05,
+      "2 discrediting the opponent - doubt": 0.767,
+      "2 discrediting the opponent - fear appeals (destructive)": 0.25,
+      "2 discrediting the opponent - name calling": 0.217,
+      "2 discrediting the opponent - undiplomatic assertiveness/whataboutism": 0.183,
+      "3 loaded language": 0.183
+    }
+  },
+  "mmBERT-base, en+es, weighted_bce": {
+    "global": 0.65,
+    "per technique": {
+      "1 appeal to commonality - ad populum": 0.767,
+      "1 appeal to commonality - flag waving": 0.333,
+      "2 discrediting the opponent - doubt": 0.783,
+      "2 discrediting the opponent - fear appeals (destructive)": 0.833,
+      "2 discrediting the opponent - name calling": 0.2,
+      "2 discrediting the opponent - undiplomatic assertiveness/whataboutism": 0.517,
+      "3 loaded language": 0.6
+    }
+  },
+  "mmBERT-base, en+es, bce, from task 1": {
+    "global": 0.5166666666666667,
+    "per technique": {
+      "1 appeal to commonality - ad populum": 0.5,
+      "1 appeal to commonality - flag waving": 0.183,
+      "2 discrediting the opponent - doubt": 0.817,
+      "2 discrediting the opponent - fear appeals (destructive)": 0.7,
+      "2 discrediting the opponent - name calling": 0.2,
+      "2 discrediting the opponent - undiplomatic assertiveness/whataboutism": 0.083,
+      "3 loaded language": 0.283
+    }
+  }
+}

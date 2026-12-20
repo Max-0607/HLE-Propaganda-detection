@@ -81,7 +81,7 @@ def plot_ladder(rows, title, path):
         ax.spines[side].set_visible(False)
     ax.spines["bottom"].set_color(GRID)
     ax.tick_params(colors=TEXT_2, length=0)
-    fig.text(0.01, 0.01, "Filled blue: kept   Hollow grey: rejected (not > 0.005 better)   Orange diamond: final seeds",
+    fig.text(0.01, 0.01, "Filled blue: kept   Hollow grey: rejected (gain below the study's min_gain)   Orange diamond: final seeds",
              fontsize=8, color=TEXT_2)
     fig.tight_layout(rect=(0, 0.03, 1, 1))
     fig.savefig(path, dpi=200)

@@ -83,6 +83,8 @@ def main():
     groups = {}
     for study in sorted(outputs.glob("study-*")):
         runs = sorted(d for d in study.glob("final_seed*") if list(d.glob("val_predictions_*.json")))
+        if runs and yaml.safe_load((runs[0] / "config.yaml").read_text(encoding="utf-8")).get("task", 1) != 1:
+            continue  # task 3: several labels per tweet, not this kind of vote
         if runs:
             groups[study.name.removeprefix("study-")] = runs
         elif list(study.glob("final_seed*")):

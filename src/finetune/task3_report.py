@@ -92,6 +92,34 @@ def load_gate(patterns):
     return {k: mean(v) for k, v in probs.items()}, runs
 
 
+def load_variants(outputs):
+    """{config without seed: [(cfg, {lang: validation prediction rows}, run folder)]}"""
+    variants = defaultdict(list)
+    for run in sorted(Path(outputs).glob("task3-*")):
+        files = {lang: run / f"val_predictions_{lang}.json" for lang in LANGS}
+        if not (run / "config.yaml").exists() or not all(f.exists() for f in files.values()):
+            print(f"Skipped {run.name}: not finished")
+            continue
+        cfg = yaml.safe_load((run / "config.yaml").read_text(encoding="utf-8"))
+        key = json.dumps({k: v for k, v in cfg.items() if k not in ("seed", "run_name", "save_model")}, sort_keys=True)
+        variants[key].append((cfg, {lang: json.loads(f.read_text(encoding="utf-8")) for lang, f in files.items()}, run))
+    return variants
+
+
+def build_table(variants, gate):
+    """[(variant name, gated?, [scores of each seed])], best task 3 score first."""
+    table = []
+    for runs in variants.values():
+        name = variant_name(runs[0][0])
+        if name in [t[0] for t in table]:  # same headline settings, other details: see config.yaml
+            name += f" ({sum(t[0].startswith(name) for t in table) + 1})"
+        table.append((name, False, [score(rows) for _, rows, _ in runs]))
+        if gate is not None:
+            table.append((name, True, [score(rows, gate) for _, rows, _ in runs]))
+    table.sort(key=lambda t: -mean([s["task 3"] for s in t[2]]))
+    return table
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--outputs", default="outputs")
@@ -99,29 +127,12 @@ def main():
     parser.add_argument("--gate", nargs="+", help="task 1 run folders (default: the mmBERT-base study's final seeds)")
     args = parser.parse_args()
 
-    variants = defaultdict(list)  # config without seed -> [(cfg, rows)]
-    for run in sorted(Path(args.outputs).glob("task3-*")):
-        files = {lang: run / f"val_predictions_{lang}.json" for lang in LANGS}
-        if not (run / "config.yaml").exists() or not all(f.exists() for f in files.values()):
-            print(f"Skipped {run.name}: not finished")
-            continue
-        cfg = yaml.safe_load((run / "config.yaml").read_text(encoding="utf-8"))
-        key = json.dumps({k: v for k, v in cfg.items() if k not in ("seed", "run_name", "save_model")}, sort_keys=True)
-        variants[key].append((cfg, {lang: json.loads(f.read_text(encoding="utf-8")) for lang, f in files.items()}))
+    variants = load_variants(args.outputs)
     if not variants:
         print(f"No finished task 3 runs in {args.outputs}/")
         return
     gate, gate_runs = load_gate(args.gate or [f"{args.outputs}/study-mmBERT-base-en+es/final_seed*"])
-
-    table = []  # (name, number of seeds, scores per seed)
-    for runs in variants.values():
-        name = variant_name(runs[0][0])
-        if name in [t[0] for t in table]:  # same headline settings, other details: see config.yaml
-            name += f" ({sum(t[0].startswith(name) for t in table) + 1})"
-        table.append((name, [score(rows) for _, rows in runs]))
-        if gate is not None:
-            table.append((name + " + task 1 gate", [score(rows, gate) for _, rows in runs]))
-    table.sort(key=lambda t: -mean([s["task 3"] for s in t[1]]))
+    table = [(name + (" + task 1 gate" if gated else ""), s) for name, gated, s in build_table(variants, gate)]
 
     columns = ["task 3", "task 3 en", "task 3 es", "task 2", "task 1"]
     lines = [
