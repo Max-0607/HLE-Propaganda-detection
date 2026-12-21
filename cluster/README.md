@@ -59,6 +59,13 @@ sbatch -A <account> -q <queue> launch.sh -m src.finetune.study --config configs/
 # (needed for voting; a few minutes). New runs save them themselves.
 sbatch -A <account> -q <queue> launch.sh -m src.finetune.predict outputs/study-*/final_seed*
 
+# Rewrite propaganda tweets neutrally with an LLM and test whether our models still flag them.
+# Needs the LLM (see Setting up) and the final runs of the three studies.
+# Try a prompt on 10 training tweets per language (read them; the flag rates mean nothing on train):
+sbatch -A <account> -q <queue> launch.sh -m src.rewrite.generate --config configs/rewrite.yaml --set data.split=train data.max_samples=10
+# then all validation tweets: the result
+sbatch -A <account> -q <queue> launch.sh -m src.rewrite.generate --config configs/rewrite.yaml
+
 # Quick check that the pipeline works (tiny data, 1 epoch)
 sbatch -A <account> -q <queue> launch.sh -m src.finetune.train --config configs/smoke_test.yaml
 
@@ -96,6 +103,11 @@ runs: both would write to the same folder.
   (`python -m src.finetune.ensemble`). The vote's test predictions go to `outputs/ensemble-<group>/`.
   Use an odd number of models: with two, a majority means both must agree.
 
+- `results/rewrite_<model>-<tag>.md`: how often our models flag the rewritten tweets, per prompt variant,
+  with `_examples.md` to read the rewrites (`python -m src.rewrite.report`). `_review.csv` (full runs) is for
+  rating English ones by hand: fill in `meaning_kept` and `neutral` with yes, partly or no, then run the report again.
+  To share the work: `python -m src.rewrite.split_review <review.csv> <name> <name> --shared 14`.
+
 Models (`final/`, ~1.2 GB each) are not fetched. For one:
 `scp -r <user>@transfer2.bsc.es:HLE/outputs/<run>/final outputs/<run>/`
 
@@ -109,6 +121,10 @@ epoch), `config.yaml` and `test_predictions_<lang>.json`.
 python cluster/download_models.py                 # mmBERT-small, mmBERT-base, MrBERT -> models/
 bash cluster/download_packages.sh                 # transformers etc. (Linux wheels) -> packages/
 BSC_USER=<user> bash cluster/sync_to_mn5.sh models packages   # + models and packages -> ~/HLE
+
+# local: the LLM for src/rewrite (16 GB; check `bsc_quota` on the server first)
+python cluster/download_models.py Qwen/Qwen3-8B
+BSC_USER=<user> bash cluster/sync_to_mn5.sh models
 
 # server
 bash cluster/install_packages.sh                  # wheels -> ~/HLE/pylibs; ends by loading every tokenizer

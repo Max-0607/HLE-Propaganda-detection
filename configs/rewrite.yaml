@@ -1,0 +1,36 @@
+# Rewrite propaganda tweets as neutral ones with an LLM, then test whether our models still flag them.
+#   sbatch -A <account> -q <queue> launch.sh -m src.rewrite.generate --config configs/rewrite.yaml
+# Trying out a prompt: add --set data.split=train data.max_samples=10 (10 tweets per language, own
+# folder). Read the rewrites; do not tune the prompt on val tweets, they are the final result.
+seed: 42
+output_root: outputs            # run folder: rewrite-<model>-<tag>
+tag: v4                         # prompt version; change it with the prompt so old results stay.
+                                # (none) = first prompt, v2 = sender given, stricter about who says what,
+                                # v3 = the LLM thinks first, no "some believe", no invented objections,
+                                # v4 = examples in the tweet's language, new try if the answer is not in it
+
+model:
+  name: Qwen/Qwen3-8B           # any instruction-tuned model with a chat template
+  thinking: true                # reason before answering (Qwen3). Samples with the model's own settings,
+                                # since Qwen advises against greedy then; false = greedy, much faster
+  batch_size: 32
+  max_new_tokens: 3000          # includes the reasoning; 320 is enough with thinking: false
+
+data:
+  dir: data
+  split: val                    # train only to try out prompts: our models have seen those tweets
+  languages: [en, es]
+  max_samples: null
+
+# paraphrase: reword only, keep the propaganda. Control: does any LLM text get flagged less?
+# no_label:   neutralise, without saying which techniques the tweet uses
+# gold:       neutralise, told the annotated techniques
+# predicted:  neutralise, told the techniques our task 3 models predict (the real pipeline);
+#             tweets where they predict none are left as they are
+modes: [paraphrase, no_label, gold, predicted]
+predicted_from: outputs/study-task3-mmBERT-base-en+es/final_seed*   # mean probability of these runs
+
+judges:                         # runs with a final/ model; results are averaged per study
+  - outputs/study-mmBERT-base-en+es/final_seed*
+  - outputs/study-MrBERT-en+es/final_seed*
+  - outputs/study-task3-mmBERT-base-en+es/final_seed*

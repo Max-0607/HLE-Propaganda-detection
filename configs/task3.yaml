@@ -6,7 +6,8 @@
 task: 3
 seed: 42
 output_root: outputs          # run folder: task3-<model>-<train languages>-seed<seed>-<SLURM_JOB_ID>
-save_model: false             # keep only metrics and predictions (a model is ~1.2 GB); true to keep final/
+save_model: false             # keep only metrics and predictions (a model is ~1.2 GB); true to keep final/.
+                              # A study always keeps the models of its final runs
 
 model:
   name: jhu-clsp/mmBERT-base

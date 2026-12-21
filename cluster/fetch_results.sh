@@ -28,6 +28,8 @@ python -m src.finetune.task3_report       # -> results/task3_summary.md
 python -m src.finetune.plot_task3         # -> results/task3_*.png
 python -m src.finetune.task3_thresholds  # -> results/task3_thresholds.md (other decision thresholds than 0.5)
 
+python -m src.rewrite.report             # -> results/rewrite_<model>.md and _examples.md
+
 # Studies (src/finetune/study.py): where each ended
 for log in outputs/study-*/study.log; do
   [ -f "$log" ] || continue

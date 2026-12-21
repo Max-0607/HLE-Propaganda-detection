@@ -213,9 +213,11 @@ class Study:
         and test predictions."""
         with open(self.dir / "final_cfg.yaml", "w", encoding="utf-8") as f:
             yaml.safe_dump(self.cfg, f, sort_keys=False)
+        # configs/task3.yaml has save_model: false, meant for single runs; final models are needed later
+        save = {} if self.cfg.get("save_model", True) else {"save_model": True}
         scores = []
         for seed in seeds:
-            summary = self._run(f"final_seed{seed}", apply_overrides(self.cfg, {"seed": seed}), keep_model=True)
+            summary = self._run(f"final_seed{seed}", apply_overrides(self.cfg, {"seed": seed, **save}), keep_model=True)
             self._add_row("final", f"seed {seed}", summary, "final")
             scores.append(summary["f1_mean"])
         mean = sum(scores) / len(scores)

@@ -5,3 +5,5 @@ accelerate>=1.0
 scikit-learn>=1.4
 pyyaml>=6.0
 huggingface_hub>=0.25
+# Excel sheets for rating rewrites by hand (src/rewrite/split_review.py); not needed on MareNostrum 5
+openpyxl>=3.1
