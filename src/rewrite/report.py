@@ -152,10 +152,11 @@ def review_tables(rewrites, name, out_dir):
             if got:
                 share = lambda test: pct(np.mean([np.mean([test(g) for g in r]) for r in got]))
                 body.append([NAMES[m], str(len(got))] + [share(lambda g: g[c] == v) for c in (0, 1) for v in ("yes", "no")]
-                            + [share(lambda g: g == ("yes", "yes"))])
+                            + [share(lambda g: g == ("yes", "yes")), share(lambda g: "no" not in g)])
         return body
 
-    header = ["method", "rated", "meaning kept", "meaning changed", "neutral", "not neutral", "both kept and neutral"]
+    header = ["method", "rated", "meaning kept", "meaning changed", "neutral", "not neutral", "both kept and neutral",
+              "neither rated no"]
     everyone = {i: [r[i] for r in ratings.values() if i in r] for i in sorted({i for r in ratings.values() for i in r}, key=int)}
     lines = table(header, rows_for(everyone))
     if len(ratings) > 1:

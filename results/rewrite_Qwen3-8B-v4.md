@@ -58,3 +58,37 @@ Over the actual rewrites. Length: rewrite / original in characters, median, with
 | neutralised, no label | 473 | 1 | 0 | 0 | 1.02 | 57.8 % | 81.4 % | 86.3 % |
 | neutralised, true labels | 474 | 0 | 0 | 0 | 0.98 | 54.6 % | 80.1 % | 83.9 % |
 | neutralised, predicted labels | 339 | 0 | 0 | 135 | 0.98 | 52.3 % | 79.5 % | 88.3 % |
+
+## Ratings by hand
+
+English rewrites, rated without knowing the method. They say nothing about the Spanish ones. The predicted labels are only rated on tweets the pipeline flagged, so compare that row with the others with care.
+
+| method | rated | meaning kept | meaning changed | neutral | not neutral | both kept and neutral | neither rated no |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| neutralised, no label | 50 | 75.0 % | 10.0 % | 52.0 % | 8.0 % | 41.0 % | 84.0 % |
+| neutralised, true labels | 50 | 61.0 % | 6.0 % | 63.0 % | 8.0 % | 39.0 % | 86.0 % |
+| neutralised, predicted labels | 39 | 55.1 % | 9.0 % | 64.1 % | 5.1 % | 32.1 % | 85.9 % |
+
+### Agreement
+
+On the rewrites both people rated. Kappa corrects for agreeing by chance: roughly, below 0.4 is weak and above 0.6 good. With this few rewrites it is uncertain.
+
+| raters | rewrites | same on meaning | kappa | same on neutral | kappa |
+|---|---:|---:|---:|---:|---:|
+| ebba and max | 41 | 63.4 % | 0.18 | 34.1 % | -0.01 |
+
+### Only ebba
+
+| method | rated | meaning kept | meaning changed | neutral | not neutral | both kept and neutral | neither rated no |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| neutralised, no label | 32 | 87.5 % | 9.4 % | 65.6 % | 12.5 % | 59.4 % | 81.2 % |
+| neutralised, true labels | 32 | 75.0 % | 6.2 % | 71.9 % | 12.5 % | 53.1 % | 81.2 % |
+| neutralised, predicted labels | 26 | 73.1 % | 11.5 % | 73.1 % | 11.5 % | 50.0 % | 76.9 % |
+
+### Only max
+
+| method | rated | meaning kept | meaning changed | neutral | not neutral | both kept and neutral | neither rated no |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| neutralised, no label | 32 | 62.5 % | 9.4 % | 37.5 % | 0.0 % | 21.9 % | 90.6 % |
+| neutralised, true labels | 32 | 50.0 % | 3.1 % | 50.0 % | 3.1 % | 21.9 % | 93.8 % |
+| neutralised, predicted labels | 26 | 46.2 % | 3.8 % | 50.0 % | 0.0 % | 19.2 % | 96.2 % |
