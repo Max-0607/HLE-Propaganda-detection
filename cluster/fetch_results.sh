@@ -17,6 +17,7 @@ echo "Fetched $(find outputs -name val_metrics.json | wc -l) finished runs."
 
 echo
 python -m src.finetune.summarize          # -> results/task1_summary.md and .csv
+python -m src.finetune.crosslingual       # -> results/task1_crosslingual.md (cluster/submit_crosslingual.sh)
 echo
 python -m src.finetune.plot_losses        # -> results/loss_*.png (new runs only, never overwrites)
 echo

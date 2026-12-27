@@ -47,6 +47,10 @@ sbatch -A <account> -q <queue> launch.sh -m src.finetune.train --config configs/
 bash cluster/submit_all.sh -A <account> -q <queue>
 MODELS="BSC-LT/MrBERT" TRAIN_SETS="en,es" bash cluster/submit_all.sh -A <account> -q <queue>   # a subset
 
+# Cross-lingual on 3 seeds with each study's settings: 2 models x en / es x 3 seeds = 12 jobs.
+# Needs outputs/study-<model>-en+es/final_cfg.yaml; runs go to outputs/crosslingual/
+bash cluster/submit_crosslingual.sh -A <account> -q <queue>
+
 # Task 3 (7 techniques; gives task 2 and 1 too): 3 variants x 3 seeds = 9 jobs.
 # One variant starts from a task 1 model: if the default is missing, the script lists the ones there are
 bash cluster/submit_task3.sh -A <account> -q <queue>
@@ -83,6 +87,8 @@ runs: both would write to the same folder.
 
 - `results/task1_summary.md` and `.csv`: every run, tested on its training languages and
   cross-lingually (`python -m src.finetune.summarize`)
+- `results/task1_crosslingual.md`: trained on en, es or en+es, tested on both, mean ± sd over
+  seeds (`python -m src.finetune.crosslingual`, runs of `submit_crosslingual.sh`)
 - `results/loss_<run>.png`: training and validation loss per epoch for en+es runs
   (`python -m src.finetune.plot_losses`, add `--langs en es en+es` for all). The job id is in the
   file name and existing files are never overwritten, so older plots stay.
